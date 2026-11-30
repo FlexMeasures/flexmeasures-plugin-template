@@ -11,7 +11,7 @@ and the automation types listed in `__automation_types__`.
 FlexMeasures registers the BluePrint objects it finds in here.
 {%- endif %}
 """
-{%- set minimal_version = cookiecutter.minimal_flexmeasures_version or ("1.1.0" if cookiecutter.automation | lower == 'y' else "") %}
+{%- set minimal_version = cookiecutter.minimal_flexmeasures_version or ("1.2.0" if cookiecutter.automation | lower == 'y' else "") %}
 {%- if minimal_version %}
 
 import warnings
@@ -20,7 +20,8 @@ from packaging.version import Version
 
 try:
     _fm_version = pkg_version("flexmeasures")
-    if Version(_fm_version) < Version("{{minimal_version}}"):
+    # By release number, so that pre-releases of the minimal version (such as release candidates) pass too.
+    if Version(_fm_version).release < Version("{{minimal_version}}").release:
         warnings.warn(
             f"{{cookiecutter.plugin_name}} requires FlexMeasures >= {{minimal_version}}, "
             f"but version {_fm_version} is installed."

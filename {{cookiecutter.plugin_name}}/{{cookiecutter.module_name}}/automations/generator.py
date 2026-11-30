@@ -19,7 +19,8 @@ from flexmeasures.data.models.data_sources import DataGenerator
 from flexmeasures.data.schemas.sensors import SensorIdField
 from flexmeasures.utils.time_utils import server_now
 
-# Only measurements of events that started this recently count as current input.
+# Only measurements of events that ended this recently (or are still going on) count as current input,
+# so an hourly meter's last full hour still counts at ten past the next hour.
 MAX_INPUT_AGE = timedelta(hours=1)
 
 
@@ -74,13 +75,13 @@ class {{ cookiecutter.module_name|replace('_', ' ')|title|replace(' ', '') }}Gen
             # Raising instead makes the run fail, and a failed run shows up on the automations page.
             since = now - MAX_INPUT_AGE
             recent = input_sensor.search_beliefs(
-                event_starts_after=since,
+                events_occurring_after=since,
                 horizons_at_most=timedelta(0),
                 most_recent_beliefs_only=True,
             )
             if recent.empty:
                 raise ValueError(
-                    f"Input sensor {input_sensor.id} has no measurements since {since.isoformat()}."
+                    f"Input sensor {input_sensor.id} has no measurements since {since.isoformat(timespec='minutes')}."
                 )
             recent = recent.sort_index(level="event_start")
             value += factor * float(recent["event_value"].iloc[-1])

@@ -1,5 +1,5 @@
 """
-Automation types this plugin adds to FlexMeasures (requires FlexMeasures >= 1.1.0).
+Automation types this plugin adds to FlexMeasures (requires FlexMeasures >= 1.2.0).
 
 FlexMeasures reads `__automation_types__` from the plugin's `__init__`, which imports it from here.
 Pick the type ID before anyone creates an automation with it: stored automations refer to it.
