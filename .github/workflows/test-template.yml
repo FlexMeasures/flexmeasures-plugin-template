@@ -1,0 +1,118 @@
+name: test-template
+
+# Generate plugins from this template, for a few combinations of options, and run their own lint and tests.
+# This catches template changes, and FlexMeasures changes, that would leave a newly generated plugin with a red CI.
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  # FlexMeasures releases can break a newly generated plugin without any change here (as FlexMeasures#2419 did, in v1.0.1),
+  # so also run weekly. GitHub pauses this schedule after 60 days without activity in the repository
+  # (see the keep-enabled job below; if the schedule was paused anyway, re-enable it on the Actions tab).
+  schedule:
+    - cron: "17 5 * * 1"
+  workflow_dispatch:
+
+jobs:
+  # GitHub pauses scheduled workflows after 60 days without repository activity.
+  # This job re-enables this workflow on each scheduled run, as keepalive actions do in API mode,
+  # but GitHub does not document that this resets the 60-day timer, so it may not.
+  keep-enabled:
+    if: github.event_name == 'schedule'
+    runs-on: ubuntu-latest
+    permissions:
+      actions: write
+    steps:
+      - name: Re-enable this workflow
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh api -X PUT repos/${{ github.repository }}/actions/workflows/test-template.yml/enable
+
+  generated-plugin:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: "API, UI and CLI; latest FlexMeasures"
+            api: y
+            ui: y
+            cli: y
+            automation: n
+            minimal_fm: ""
+          # The automation example needs FlexMeasures 1.2 or later, which is also the first to allow pandas 3.
+          - name: "Automation; latest FlexMeasures"
+            api: n
+            ui: n
+            cli: n
+            automation: y
+            minimal_fm: ""
+          - name: "Automation; FlexMeasures 1.2.0 on pandas 2"
+            api: n
+            ui: n
+            cli: n
+            automation: y
+            minimal_fm: "1.2.0"
+            extra_pins: "pandas<3"
+          - name: "API only; FlexMeasures 1.1.0"
+            api: y
+            ui: n
+            cli: n
+            automation: n
+            minimal_fm: "1.1.0"
+          - name: "CLI only; latest FlexMeasures"
+            api: n
+            ui: n
+            cli: y
+            automation: n
+            minimal_fm: ""
+    name: ${{ matrix.name }}
+    # Same database as in the generated plugin's own CI workflow.
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_USER: flexmeasures_test
+          POSTGRES_PASSWORD: flexmeasures_test
+          POSTGRES_DB: flexmeasures_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U flexmeasures_test"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+    env:
+      PLUGIN_DIR: ${{ github.workspace }}/../generated/flexmeasures-demo
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.11"
+      - name: Generate the plugin
+        run: |
+          pip install cookiecutter
+          cookiecutter --no-input --output-dir "$(dirname "$PLUGIN_DIR")" . \
+            plugin_name=flexmeasures-demo \
+            api_blueprint=${{ matrix.api }} \
+            ui_blueprint=${{ matrix.ui }} \
+            cli_blueprint=${{ matrix.cli }} \
+            automation=${{ matrix.automation }} \
+            minimal_flexmeasures_version=${{ matrix.minimal_fm }}
+      # pre-commit only sees files tracked by git, as in the plugin's own repository.
+      - name: Lint the plugin
+        working-directory: ${{ env.PLUGIN_DIR }}
+        run: |
+          git init -q
+          git add -A
+          pip install pre-commit
+          pre-commit run --all-files --show-diff-on-failure
+      # Install FlexMeasures and run the tests the same way the plugin's own CI workflow does.
+      - name: Install FlexMeasures
+        run: pip install "flexmeasures${{ matrix.minimal_fm && format('=={0}', matrix.minimal_fm) || '' }}" ${{ matrix.extra_pins && format('"{0}"', matrix.extra_pins) || '' }}
+      - name: Show the versions under test
+        run: pip list | grep -iE "^(flexmeasures|pandas|timely-beliefs) "
+      - name: Test the plugin
+        working-directory: ${{ env.PLUGIN_DIR }}
+        run: make test
