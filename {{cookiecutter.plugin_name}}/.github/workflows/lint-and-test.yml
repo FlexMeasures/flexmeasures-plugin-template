@@ -8,10 +8,10 @@ jobs:
     runs-on: ubuntu-latest
     name: "Check (on Python3.11)"
     steps:
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@v6
         with:
           python-version: 3.11
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
       - uses: pre-commit/action@v3.0.1
 
   test:
@@ -36,11 +36,11 @@ jobs:
           --health-timeout 5s
           --health-retries 5
     steps:
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@v6
         with:
           python-version: 3.11
       - name: Check out src from Git
-        uses: actions/checkout@v4
+        uses: actions/checkout@v5
 {%- if cookiecutter.minimal_flexmeasures_version %}
       # FlexMeasures is the host application, so it is not in requirements.txt.
       # Testing against the minimal version this plugin supports keeps that promise honest.
