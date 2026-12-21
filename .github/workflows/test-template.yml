@@ -8,13 +8,27 @@ on:
     branches: [main]
   pull_request:
   # FlexMeasures releases can break a newly generated plugin without any change here (as FlexMeasures#2419 did, in v1.0.1),
-  # so also run weekly. GitHub pauses this schedule after 60 days without activity in the repository;
-  # re-enable it on the Actions tab.
+  # so also run weekly. GitHub pauses this schedule after 60 days without activity in the repository
+  # (see the keep-enabled job below; if the schedule was paused anyway, re-enable it on the Actions tab).
   schedule:
     - cron: "17 5 * * 1"
   workflow_dispatch:
 
 jobs:
+  # GitHub pauses scheduled workflows after 60 days without repository activity.
+  # This job re-enables this workflow on each scheduled run, as keepalive actions do in API mode,
+  # but GitHub does not document that this resets the 60-day timer, so it may not.
+  keep-enabled:
+    if: github.event_name == 'schedule'
+    runs-on: ubuntu-latest
+    permissions:
+      actions: write
+    steps:
+      - name: Re-enable this workflow
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh api -X PUT repos/${{ github.repository }}/actions/workflows/test-template.yml/enable
+
   generated-plugin:
     runs-on: ubuntu-latest
     strategy:
