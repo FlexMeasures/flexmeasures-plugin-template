@@ -20,16 +20,33 @@ jobs:
             api: y
             ui: y
             cli: y
+            automation: n
             minimal_fm: ""
+          # The automation example needs FlexMeasures 1.2 or later, which is also the first to allow pandas 3.
+          - name: "Automation; latest FlexMeasures"
+            api: n
+            ui: n
+            cli: n
+            automation: y
+            minimal_fm: ""
+          - name: "Automation; FlexMeasures 1.2.0 on pandas 2"
+            api: n
+            ui: n
+            cli: n
+            automation: y
+            minimal_fm: "1.2.0"
+            extra_pins: "pandas<3"
           - name: "API only; FlexMeasures 1.1.0"
             api: y
             ui: n
             cli: n
+            automation: n
             minimal_fm: "1.1.0"
           - name: "CLI only; latest FlexMeasures"
             api: n
             ui: n
             cli: y
+            automation: n
             minimal_fm: ""
     name: ${{ matrix.name }}
     # Same database as in the generated plugin's own CI workflow.
@@ -62,6 +79,7 @@ jobs:
             api_blueprint=${{ matrix.api }} \
             ui_blueprint=${{ matrix.ui }} \
             cli_blueprint=${{ matrix.cli }} \
+            automation=${{ matrix.automation }} \
             minimal_flexmeasures_version=${{ matrix.minimal_fm }}
       # pre-commit only sees files tracked by git, as in the plugin's own repository.
       - name: Lint the plugin
@@ -73,7 +91,9 @@ jobs:
           pre-commit run --all-files --show-diff-on-failure
       # Install FlexMeasures and run the tests the same way the plugin's own CI workflow does.
       - name: Install FlexMeasures
-        run: pip install "flexmeasures${{ matrix.minimal_fm && format('=={0}', matrix.minimal_fm) || '' }}"
+        run: pip install "flexmeasures${{ matrix.minimal_fm && format('=={0}', matrix.minimal_fm) || '' }}" ${{ matrix.extra_pins && format('"{0}"', matrix.extra_pins) || '' }}
+      - name: Show the versions under test
+        run: pip list | grep -iE "^(flexmeasures|pandas|timely-beliefs) "
       - name: Test the plugin
         working-directory: ${{ env.PLUGIN_DIR }}
         run: make test
