@@ -6,3 +6,6 @@ pytest-flask
 # FlexMeasures uses these when it runs in testing mode, but does not install them itself.
 fakeredis
 lupa
+# FlexMeasures 1.1.x and 1.2.0 import six without declaring it, and python-dateutil 4 no longer brings it along;
+# drop this once your minimal FlexMeasures version no longer imports six (see FlexMeasures PR #3043).
+six
