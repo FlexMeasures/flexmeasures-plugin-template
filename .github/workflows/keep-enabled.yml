@@ -1,0 +1,26 @@
+name: keep-enabled
+
+# GitHub pauses scheduled workflows after 60 days without repository activity.
+# This workflow re-enables the scheduled workflows here (itself included) every week, as keepalive actions do in API mode,
+# but GitHub does not document that this resets the 60-day timer, so it may not.
+# It is apart from test-template.yml because it needs actions: write, which FlexMeasures, calling that workflow, should not have to grant.
+
+on:
+  schedule:
+    - cron: "7 5 * * 1"
+  workflow_dispatch:
+
+permissions:
+  actions: write
+
+jobs:
+  keep-enabled:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Re-enable the scheduled workflows
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          for workflow in test-template.yml keep-enabled.yml; do
+            gh api -X PUT "repos/${{ github.repository }}/actions/workflows/$workflow/enable"
+          done
