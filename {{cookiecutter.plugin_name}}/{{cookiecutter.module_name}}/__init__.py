@@ -15,7 +15,8 @@ FlexMeasures registers the BluePrint objects it finds in here.
 {%- if minimal_version %}
 
 import warnings
-from importlib_metadata import version as pkg_version
+from importlib.metadata import version as pkg_version
+
 from packaging.version import Version
 
 try:
